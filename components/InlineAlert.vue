@@ -1,5 +1,8 @@
 <template>
-    <div class='col-lg-12'>
+    <div
+        v-if='visible'
+        class='col-lg-12'
+    >
         <div
             class='alert d-flex'
             :class='`alert-${props.severity} ${props.dismissable ? "alert-dismissible" : ""}`'
@@ -49,14 +52,16 @@
             <a
                 v-if='props.dismissable'
                 class='btn-close'
-                data-bs-dismiss='alert'
+                role='button'
                 aria-label='close'
+                @click='dismiss'
             />
         </div>
     </div>
 </template>
 
 <script setup lang='ts'>
+import { ref } from 'vue';
 import {
     IconCheck,
     IconQuestionMark,
@@ -77,4 +82,15 @@ const props = withDefaults(defineProps<InlineAlertProps>(), {
     description: undefined,
     dismissable: false,
 });
+
+const emit = defineEmits<{
+    (e: 'close'): void;
+}>();
+
+const visible = ref(true);
+
+function dismiss() {
+    visible.value = false;
+    emit('close');
+}
 </script>

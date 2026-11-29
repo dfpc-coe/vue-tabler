@@ -12,6 +12,10 @@
 
 ### Pending
 
+### v6.1.0 - 2026-11-29
+
+- :rocket: Allow TablerInlineAlerts to be dismissable
+
 ### v6.0.0 - 2026-11-26
 
 - :rocket: `TablerSchema` passes `widget-<name>` slots on to nested object, union, object list and row editor forms, so an `@widget` hint is honoured at any depth

@@ -79,6 +79,15 @@ describe('TablerInlineAlert', () => {
         expect(wrapper.find('.btn-close').exists()).toBe(true)
     })
 
+    it('hides itself and emits close when dismissed', async () => {
+        const wrapper = mount(InlineAlert, { props: { title: 'Note', dismissable: true } })
+
+        await wrapper.find('.btn-close').trigger('click')
+
+        expect(wrapper.find('.alert').exists()).toBe(false)
+        expect(wrapper.emitted('close')).toHaveLength(1)
+    })
+
     it('replaces the icon through its slot', () => {
         const wrapper = mount(InlineAlert, { props: { title: 'Note' }, slots: { icon: '<i class="mine" />' } })
 
