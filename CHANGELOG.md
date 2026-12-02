@@ -12,6 +12,11 @@
 
 ### Pending
 
+### v6.2.0 - 2026-12-02
+
+- :tada: Add `TablerTableHeader` - a sortable `<thead>` with a column visibility menu and optional Export action
+- :tada: Add `TablerTableFooter` - visible row range alongside a `TablerPager`
+
 ### v6.1.0 - 2026-11-29
 
 - :rocket: Allow TablerInlineAlerts to be dismissable
