@@ -67,6 +67,36 @@ describe('TablerTableHeader', () => {
         expect(header[2].display).toBe(false)
     })
 
+    it('shows a label in place of the name and still sorts by name', async () => {
+        const w = mountHeader({
+            header: [
+                { name: 'name', label: 'Form', display: true },
+                { name: 'channels', label: 'Shared With', display: true, sortable: false },
+            ],
+        })
+
+        const spans = w.findAll('th').map((th) => th.find('span'))
+        expect(spans.map((span) => span.text())).toEqual(['Form', 'Shared With'])
+
+        await spans[1].trigger('click')
+        expect(w.emitted('update:sort')).toBeUndefined()
+        expect(spans[1].classes()).not.toContain('cursor-pointer')
+
+        await spans[0].trigger('click')
+        expect(w.emitted('update:sort')).toEqual([['name']])
+    })
+
+    it('renders slotted cells after the columns', () => {
+        wrapper = mount(TableHeader, {
+            props: { header },
+            slots: { default: '<th class="extra" />' },
+        })
+
+        const cells = wrapper.findAll('th')
+        expect(cells).toHaveLength(3)
+        expect(cells[2].classes()).toContain('extra')
+    })
+
     it('offers Export only when allowed', async () => {
         mountHeader()
         await openMenu()

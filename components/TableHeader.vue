@@ -7,9 +7,9 @@
             >
                 <div class='d-flex align-items-center'>
                     <span
-                        class='cursor-pointer'
-                        @click='updateSort(s.name)'
-                        v-text='s.name'
+                        :class='{ "cursor-pointer": s.sortable !== false }'
+                        @click='s.sortable !== false && updateSort(s.name)'
+                        v-text='s.label ?? s.name'
                     />
                     <span
                         v-if='s.name === sort'
@@ -55,7 +55,7 @@
                                             >
                                             <span
                                                 class='form-check-label'
-                                                v-text='h.name'
+                                                v-text='h.label ?? h.name'
                                             />
                                         </label>
                                     </div>
@@ -77,6 +77,7 @@
                     </template>
                 </div>
             </th>
+            <slot />
         </tr>
     </thead>
 </template>
@@ -91,8 +92,13 @@ import {
 import TablerDropdown from './Dropdown.vue';
 
 export interface TableHeaderItem {
+    /** Column key - emitted as the sort field */
     name: string;
     display: boolean;
+    /** Text shown in place of the name */
+    label?: string;
+    /** Set false for a column that cannot be sorted by */
+    sortable?: boolean;
 }
 
 const props = withDefaults(defineProps<{

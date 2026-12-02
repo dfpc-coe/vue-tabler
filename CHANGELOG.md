@@ -12,6 +12,10 @@
 
 ### Pending
 
+### v6.2.1 - 2026-12-02
+
+- :rocket: `TablerTableHeader` columns accept a `label` shown in place of the name and `sortable: false`, and the default slot adds extra header cells after the columns
+
 ### v6.2.0 - 2026-12-02
 
 - :tada: Add `TablerTableHeader` - a sortable `<thead>` with a column visibility menu and optional Export action
