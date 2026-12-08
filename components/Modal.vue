@@ -120,7 +120,7 @@ let frame = 0
 
 const dragStart = (event: PointerEvent) => {
     if (!props.swipeable || !content.value || height.value <= 0 || !(event.target instanceof Element)) return
-    if (!event.target.closest('[data-modal-swipe]') || event.target.closest('button, a, input, select, textarea')) return
+    if (!event.target.closest('[data-modal-swipe]') || event.target.closest('button, a, input, select, textarea, [role="button"]')) return
 
     cancelAnimationFrame(frame)
 

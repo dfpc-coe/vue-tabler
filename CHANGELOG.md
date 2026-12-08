@@ -12,6 +12,8 @@
 
 ### Pending
 
+- :bug: A swipeable `TablerModal` no longer starts a drag on a press on a `role="button"` control in a swipe handle, such as a `TablerIconButton`, so a mouse click on it reaches the control
+
 ### v6.2.1 - 2026-12-02
 
 - :rocket: `TablerTableHeader` columns accept a `label` shown in place of the name and `sortable: false`, and the default slot adds extra header cells after the columns

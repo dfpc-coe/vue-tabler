@@ -160,5 +160,21 @@ describe('TablerModal', () => {
             expect(modal.emitted('update:height')).toBeUndefined()
             expect(modal.emitted('close')).toBeUndefined()
         })
+
+        it.each([
+            ['a native button', '<button class="control">Close</button>'],
+            ['a role=button control', '<div class="control" role="button" tabindex="0"><svg /></div>'],
+        ])('leaves a press on %s in a swipe handle to the control', (_, control) => {
+            wrapper = mount(Modal, {
+                props: { fade: false, swipeable: true },
+                slots: { default: `<div class="modal-header" data-modal-swipe>${control}</div>` },
+                attachTo: document.body,
+            })
+
+            drag(document.body.querySelector('.control') as Element, 100, 600)
+
+            expect(wrapper.emitted('update:height')).toBeUndefined()
+            expect(wrapper.emitted('close')).toBeUndefined()
+        })
     })
 })
