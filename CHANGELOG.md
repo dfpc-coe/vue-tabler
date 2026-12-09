@@ -12,6 +12,10 @@
 
 ### Pending
 
+### v6.3.0 - 2026-12-09
+
+- :rocket: Clicking the currently sorted `TablerTableHeader` column flips the sort order
+
 ### v6.2.2 - 2026-12-08
 
 - :bug: A swipeable `TablerModal` no longer starts a drag on a press on a `role="button"` control in a swipe handle, such as a `TablerIconButton`, so a mouse click on it reaches the control

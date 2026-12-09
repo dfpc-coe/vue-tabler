@@ -42,6 +42,13 @@ describe('TablerTableHeader', () => {
         expect(w.emitted('update:sort')).toEqual([['created']])
     })
 
+    it('flips the order when the sorted column name is clicked', async () => {
+        const w = mountHeader()
+        await w.findAll('th')[0].find('span').trigger('click')
+        expect(w.emitted('update:sort')).toBeUndefined()
+        expect(w.emitted('update:order')).toEqual([['desc']])
+    })
+
     it('emits update:order from the sorted column toggle', async () => {
         const w = mountHeader()
         await w.findAll('th')[0].find('svg').trigger('click')
@@ -73,6 +80,7 @@ describe('TablerTableHeader', () => {
                 { name: 'name', label: 'Form', display: true },
                 { name: 'channels', label: 'Shared With', display: true, sortable: false },
             ],
+            sort: 'created',
         })
 
         const spans = w.findAll('th').map((th) => th.find('span'))

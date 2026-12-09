@@ -127,7 +127,11 @@ const shown = computed(() => {
 });
 
 function updateSort(sort: string) {
-    emit('update:sort', sort);
+    if (sort === props.sort) {
+        updateOrder(props.order === 'asc' ? 'desc' : 'asc');
+    } else {
+        emit('update:sort', sort);
+    }
 }
 
 function updateOrder(order: string) {
