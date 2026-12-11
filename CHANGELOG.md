@@ -12,6 +12,10 @@
 
 ### Pending
 
+### v6.3.1 - 2026-12-11
+
+- :rocket: `TablerSchema` Row Editor and Import CSV modals open at `lg` size
+
 ### v6.3.0 - 2026-12-09
 
 - :rocket: Clicking the currently sorted `TablerTableHeader` column flips the sort order

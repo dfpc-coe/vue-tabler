@@ -347,7 +347,10 @@
             </div>
         </template>
 
-        <TablerModal v-if='edit.shown'>
+        <TablerModal
+            v-if='edit.shown'
+            size='lg'
+        >
             <button
                 type='button'
                 class='btn-close'
@@ -392,7 +395,10 @@
             </div>
         </TablerModal>
 
-        <TablerModal v-if='csv.shown'>
+        <TablerModal
+            v-if='csv.shown'
+            size='lg'
+        >
             <button
                 type='button'
                 class='btn-close'
