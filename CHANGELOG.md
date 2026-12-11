@@ -12,6 +12,11 @@
 
 ### Pending
 
+### v6.4.0 - 2026-12-11
+
+- :tada: `TablerCSV` import modal - drop, browse or paste a CSV, map its columns & preview the rows before they are imported
+- :bug: `TablerSchema` CSV import honours quoted cells and skips a header row
+
 ### v6.3.1 - 2026-12-11
 
 - :rocket: `TablerSchema` Row Editor and Import CSV modals open at `lg` size

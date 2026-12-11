@@ -152,6 +152,8 @@ describe('TablerSchema object tables', () => {
 
         ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
         await flushPromises()
+        ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
+        await flushPromises()
 
         expect(lastEmitted(wrapper)).toEqual({
             Shares: [
@@ -868,6 +870,8 @@ describe('TablerSchema editing in place', () => {
 
         ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
         await flushPromises()
+        ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
+        await flushPromises()
 
         expect(lastEmitted(wrapper)).toEqual({
             Rows: [
@@ -875,6 +879,60 @@ describe('TablerSchema editing in place', () => {
                 { Name: 'b', Port: 'x', Secure: false },
             ],
         })
+    })
+    it('imports quoted CSV cells and skips a header row', async () => {
+        const wrapper = mount(Schema, {
+            attachTo: document.body,
+            props: {
+                modelValue: {},
+                schema: {
+                    type: 'object',
+                    properties: {
+                        Icons: {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: {
+                                    Query: { type: 'string' },
+                                    Type: { type: 'string' },
+                                    Icon: { type: 'string' },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        })
+
+        await flushPromises()
+        await wrapper.find('[title="Import CSV"]').trigger('click')
+        await flushPromises()
+
+        const textarea = document.body.querySelector('.modal-body textarea') as HTMLTextAreaElement
+        textarea.value = [
+            '"Query","Type","Icon"',
+            '"$contains(description, /alarm, ?fire/i)","1003","set/Fire/Fire Alarm"',
+            '"name = ""a"" and b","","multi',
+            'line"',
+            'plain , 7 ,"  kept  "',
+        ].join('\r\n')
+        textarea.dispatchEvent(new Event('input'))
+        await flushPromises()
+
+        ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
+        await flushPromises()
+        ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({
+            Icons: [
+                { Query: '$contains(description, /alarm, ?fire/i)', Type: '1003', Icon: 'set/Fire/Fire Alarm' },
+                { Query: 'name = "a" and b', Type: '', Icon: 'multi\nline' },
+                { Query: 'plain', Type: '7', Icon: '  kept  ' },
+            ],
+        })
+
+        wrapper.unmount()
     })
 })
 

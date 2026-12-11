@@ -82,6 +82,7 @@ import { TablerButton, TablerAlert } from '@tak-ps/vue-tabler';
 | **TablerProgress** | Progress bars to indicate status. |
 | **TablerRefreshButton** | A dedicated button for refresh actions. |
 | **TablerSchema** | Visualization for data schemas. |
+| **TablerCSV** | Modal that imports CSV rows with column mapping and a preview. |
 | **TablerSlidedown** | Expandable/collapsible content areas. |
 | **TablerTableFooter** | Table footer showing the visible row range with a `TablerPager`. |
 | **TablerTableHeader** | Table `<thead>` with click to sort columns, sort order toggle and a column visibility menu. |

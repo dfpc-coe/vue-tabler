@@ -395,36 +395,13 @@
             </div>
         </TablerModal>
 
-        <TablerModal
+        <TablerCSV
             v-if='csv.shown'
-            size='lg'
-        >
-            <button
-                type='button'
-                class='btn-close'
-                aria-label='Close'
-                @click='csv.shown = false'
-            />
-            <div class='modal-status bg-yellow' />
-            <div class='modal-header'>
-                <span class='modal-title'>Import CSV</span>
-            </div>
-            <div class='modal-body py-4'>
-                <TablerInput
-                    v-model='csv.text'
-                    label='CSV'
-                    :rows='10'
-                    :description='"Rows of " + (tables[csv.key] || []).join(", ") + " separated by commas or tabs"'
-                />
-
-                <button
-                    class='btn btn-primary w-100 mt-4'
-                    @click='importCSV'
-                >
-                    Import
-                </button>
-            </div>
-        </TablerModal>
+            :title='"Import " + csv.key'
+            :columns='csvColumns'
+            @close='csv.shown = false'
+            @import='importCSV'
+        />
     </div>
 </template>
 
@@ -436,6 +413,8 @@ import TablerEnum from './input/Enum.vue';
 import TablerMultiEnum from './input/MultiEnum.vue';
 import TablerLoading from './Loading.vue';
 import TablerModal from './Modal.vue';
+import TablerCSV from './CSV.vue';
+import type { CSVColumn, CSVRow } from './CSV.vue';
 import TablerDelete from './Delete.vue';
 import TablerNone from './None.vue';
 import TablerIconButton from './IconButton.vue';
@@ -487,8 +466,7 @@ const edit = reactive<{
 
 const csv = reactive({
     shown: false,
-    key: '',
-    text: ''
+    key: ''
 });
 
 /** Selected union variant index per property key */
@@ -719,36 +697,21 @@ const removeRow = () => {
 
 const openImport = (key: string) => {
     csv.key = key;
-    csv.text = '';
     csv.shown = true;
 }
 
-const parseCell = (cell: string, type: unknown): string | number | boolean => {
-    if (type === 'boolean') return /^(true|yes|1)$/i.test(cell);
+const csvColumns = computed<CSVColumn[]>(() => {
+    const items = s.value.properties?.[csv.key]?.items || {};
 
-    if ((type === 'number' || type === 'integer') && cell.length) {
-        const num = Number(cell);
-        if (Number.isFinite(num)) return num;
-    }
+    return (tables.value[csv.key] || []).map((name) => ({
+        name,
+        type: items.properties[name].type,
+        required: (items.required || []).includes(name)
+    }));
+});
 
-    return cell;
-}
-
-const importCSV = () => {
-    const headers = tables.value[csv.key] || [];
-    const columns = s.value.properties[csv.key].items.properties;
-    const lines = csv.text.split('\n').filter((line) => line.trim().length);
-    const delimiter = lines.length && lines[0].includes(',') ? ',' : '\t';
-
-    for (const line of lines) {
-        const cells = line.split(delimiter);
-        const row: Record<string, string | number | boolean> = {};
-        for (let i = 0; i < headers.length; i++) {
-            row[headers[i]] = parseCell((cells[i] ?? '').trim(), columns[headers[i]].type);
-        }
-        data.value[csv.key].push(row);
-    }
-
+const importCSV = (rows: CSVRow[]) => {
+    data.value[csv.key].push(...rows);
     csv.shown = false;
 }
 
