@@ -128,7 +128,7 @@ describe('TablerSchema object tables', () => {
         ;(document.body.querySelector('.modal-body .btn-primary') as HTMLElement).click()
         await flushPromises()
 
-        expect(lastEmitted(wrapper)).toEqual({ Shares: [{ ShareId: 'abc', Password: '' }] })
+        expect(lastEmitted(wrapper)).toEqual({ Shares: [{ ShareId: 'abc' }] })
         expect(document.body.querySelector('.modal-title')).toBeNull()
     })
 
@@ -538,7 +538,7 @@ describe('TablerSchema applying default values', () => {
 
         await flushPromises()
 
-        expect(lastEmitted(wrapper).Auth).toEqual({ Remember: true, Username: '' })
+        expect(lastEmitted(wrapper).Auth).toEqual({ Remember: true })
     })
 
     it('clones array defaults so edits do not leak back into the schema', async () => {
@@ -579,7 +579,7 @@ describe('TablerSchema applying default values', () => {
         })
 
         await flushPromises()
-        expect(lastEmitted(wrapper)).toEqual({ Name: '' })
+        expect(lastEmitted(wrapper)).toEqual({})
 
         await wrapper.setProps({
             schema: {
@@ -644,7 +644,7 @@ describe('TablerSchema applying default values', () => {
         await widget.trigger('click')
         await flushPromises()
 
-        expect(lastEmitted(wrapper)).toEqual({ Type: 'a-h-G', Icon: '' })
+        expect(lastEmitted(wrapper)).toEqual({ Type: 'a-h-G' })
     })
 })
 
@@ -671,7 +671,7 @@ describe('TablerSchema required properties', () => {
 
         expect(wrapper.findAll('input')).toHaveLength(2)
         expect(wrapper.findAll('.text-red')).toHaveLength(2)
-        expect(lastEmitted(wrapper)).toEqual({ Auth: { User: '', Note: '' } })
+        expect(lastEmitted(wrapper)).toEqual({ Auth: { User: '' } })
     })
 
     it('does not mark an optional nested object as required for its own required list', async () => {
@@ -727,7 +727,7 @@ describe('TablerSchema empty values', () => {
         await flushPromises()
 
         expect(wrapper.findAll('input').map((i) => (i.element as HTMLInputElement).value)).toEqual(['', '', ''])
-        expect(lastEmitted(wrapper)).toEqual({ List: [], Auth: { User: '' }, Name: null, Count: null })
+        expect(lastEmitted(wrapper)).toEqual({ List: [], Auth: {}, Name: null, Count: null })
     })
 
     it('renders without a model value', async () => {
@@ -996,5 +996,315 @@ describe('TablerSchema nested widgets', () => {
         await flushPromises()
 
         expect(document.body.querySelector('.modal-body button.widget')?.getAttribute('data-field')).toBe('Kind')
+    })
+})
+
+describe('TablerSchema schemas without a root type', () => {
+    it('seeds and renders a schema that only has properties', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: {},
+                schema: { properties: { Tags: { type: 'array', items: { type: 'string' } } } },
+            },
+        })
+
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({ Tags: [] })
+        expect(wrapper.find('label').text()).toBe('Tags')
+    })
+})
+
+describe('TablerSchema optional values', () => {
+    const schema = {
+        type: 'object',
+        required: ['Size'],
+        properties: {
+            Color: { type: 'string', enum: ['red', 'blue'] },
+            Size: { type: 'string', enum: ['s', 'm'] },
+            Note: { type: 'string', minLength: 3 },
+        },
+    }
+
+    it('leaves untouched optional dropdowns and text out of the value', async () => {
+        const wrapper = mount(Schema, { props: { modelValue: {}, schema } })
+
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({})
+    })
+
+    it('offers an empty option on an optional dropdown only and drops the value when it is picked', async () => {
+        const wrapper = mount(Schema, { props: { modelValue: { Color: 'red', Size: 's' }, schema } })
+
+        await flushPromises()
+
+        const [color, size] = wrapper.findAll('select')
+        expect(color.findAll('option').map((o) => o.text())).toEqual(['', 'red', 'blue'])
+        expect(size.findAll('option').map((o) => o.text())).toEqual(['s', 'm'])
+
+        await color.setValue('blue')
+        await flushPromises()
+        expect(lastEmitted(wrapper)).toEqual({ Color: 'blue', Size: 's' })
+
+        await color.setValue('')
+        await flushPromises()
+        expect(lastEmitted(wrapper)).toEqual({ Size: 's' })
+    })
+
+    it('drops an optional text value when it is emptied', async () => {
+        const wrapper = mount(Schema, { props: { modelValue: { Size: 's' }, schema } })
+
+        await flushPromises()
+
+        const note = wrapper.find('input')
+        await note.setValue('hello')
+        await flushPromises()
+        expect(lastEmitted(wrapper)).toEqual({ Size: 's', Note: 'hello' })
+
+        await note.setValue('')
+        await flushPromises()
+        expect(lastEmitted(wrapper)).toEqual({ Size: 's' })
+    })
+})
+
+describe('TablerSchema $ref and nullable types', () => {
+    it('renders a local $ref as the type it points at', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: {},
+                schema: {
+                    type: 'object',
+                    $defs: {
+                        Count: { type: 'integer', default: 2 },
+                        Point: { type: 'object', properties: { Lat: { $ref: '#/$defs/Count' } } },
+                    },
+                    properties: {
+                        Count: { $ref: '#/$defs/Count' },
+                        Point: { $ref: '#/$defs/Point' },
+                    },
+                },
+            },
+        })
+
+        await flushPromises()
+
+        expect(wrapper.find('textarea').exists()).toBe(false)
+        expect(wrapper.findAll('input[type="number"]')).toHaveLength(2)
+        expect(lastEmitted(wrapper)).toEqual({ Count: 2, Point: { Lat: 2 } })
+    })
+
+    it('leaves a recursive $ref in place', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: {},
+                schema: {
+                    type: 'object',
+                    $defs: {
+                        Node: { type: 'object', properties: { Name: { type: 'string' }, Child: { $ref: '#/$defs/Node' } } },
+                    },
+                    properties: { Root: { $ref: '#/$defs/Node' } },
+                },
+            },
+        })
+
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('Name')
+        expect(wrapper.text()).toContain('Child')
+        expect(wrapper.findAll('textarea')).toHaveLength(1)
+    })
+
+    it('renders nullable types as the type they wrap and keeps them unset', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: {},
+                schema: {
+                    type: 'object',
+                    properties: {
+                        Count: { type: ['number', 'null'] },
+                        Age: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+                    },
+                },
+            },
+        })
+
+        await flushPromises()
+
+        expect(wrapper.find('textarea').exists()).toBe(false)
+
+        const inputs = wrapper.findAll('input[type="number"]')
+        expect(inputs).toHaveLength(2)
+        expect(wrapper.emitted('update:modelValue')?.length || 0).toBeLessThanOrEqual(1)
+
+        await inputs[1].setValue('4')
+        await flushPromises()
+        expect(lastEmitted(wrapper)).toEqual({ Age: 4 })
+    })
+})
+
+describe('TablerSchema raw JSON values', () => {
+    it('edits an object without properties as JSON', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: { Meta: { a: 1 } },
+                schema: { type: 'object', properties: { Meta: { type: 'object' } } },
+            },
+        })
+
+        await flushPromises()
+
+        const textarea = wrapper.find('textarea')
+        expect(JSON.parse((textarea.element as HTMLTextAreaElement).value)).toEqual({ a: 1 })
+
+        await textarea.setValue('{ "a": 1, "b": ')
+        await flushPromises()
+        expect(wrapper.text()).toContain('Invalid JSON')
+        expect(lastEmitted(wrapper)).toEqual({ Meta: { a: 1 } })
+
+        await textarea.setValue('{ "a": 1, "b": 2 }')
+        await flushPromises()
+        expect(wrapper.text()).not.toContain('Invalid JSON')
+        expect(lastEmitted(wrapper)).toEqual({ Meta: { a: 1, b: 2 } })
+
+        await textarea.setValue('[1]')
+        await flushPromises()
+        expect(wrapper.text()).toContain('Must be a JSON object')
+        expect(lastEmitted(wrapper)).toEqual({ Meta: { a: 1, b: 2 } })
+    })
+
+    it('keeps the entries of an array without items', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: { List: ['a', 'b'] },
+                schema: { type: 'object', properties: { List: { type: 'array' } } },
+            },
+        })
+
+        await flushPromises()
+
+        const textarea = wrapper.find('textarea')
+        expect(JSON.parse((textarea.element as HTMLTextAreaElement).value)).toEqual(['a', 'b'])
+
+        await textarea.setValue('["a", "b", 3]')
+        await flushPromises()
+        expect(lastEmitted(wrapper)).toEqual({ List: ['a', 'b', 3] })
+    })
+})
+
+describe('TablerSchema schema changes', () => {
+    it('drops the values of properties the new schema does not have', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: { A: 'x', Extra: 1 },
+                schema: { type: 'object', properties: { A: { type: 'string' }, B: { type: 'string' } } },
+            },
+        })
+
+        await flushPromises()
+
+        await wrapper.setProps({
+            schema: { type: 'object', required: ['C'], properties: { B: { type: 'string' }, C: { type: 'string' } } },
+        })
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({ Extra: 1, C: '' })
+    })
+})
+
+describe('TablerSchema union detection', () => {
+    it('picks the variant matching every const when variants share one', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: { Shape: { Version: 1, Kind: 'b' } },
+                schema: {
+                    type: 'object',
+                    properties: {
+                        Shape: {
+                            oneOf: [
+                                { type: 'object', title: 'A', properties: { Version: { const: 1 }, Kind: { const: 'a' } } },
+                                { type: 'object', title: 'B', properties: { Version: { const: 1 }, Kind: { const: 'b' } } },
+                            ],
+                        },
+                    },
+                },
+            },
+        })
+
+        await flushPromises()
+
+        expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('B')
+    })
+})
+
+describe('TablerSchema number lists', () => {
+    it('keeps a number in the list when its input is cleared', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: { Nums: [5, 6] },
+                schema: { type: 'object', properties: { Nums: { type: 'array', items: { type: 'number' } } } },
+            },
+        })
+
+        await flushPromises()
+
+        await wrapper.find('input').setValue('')
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({ Nums: [0, 6] })
+    })
+})
+
+describe('TablerSchema string formats', () => {
+    it('renders the native input of a format and a text input otherwise', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: {},
+                schema: {
+                    type: 'object',
+                    properties: {
+                        Day: { type: 'string', format: 'date' },
+                        When: { type: 'string', format: 'date-time' },
+                        Mail: { type: 'string', format: 'email' },
+                        Site: { type: 'string', format: 'uri' },
+                        Other: { type: 'string', format: 'uuid' },
+                    },
+                },
+            },
+        })
+
+        await flushPromises()
+
+        expect(wrapper.findAll('input').map((i) => i.attributes('type'))).toEqual([
+            'date', 'datetime-local', 'email', 'url', 'text',
+        ])
+    })
+
+    it('stores a date-time as an ISO string and shows it in local time', async () => {
+        const stored = '2026-12-21T17:30:00.000Z'
+        const date = new Date(stored)
+        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: { When: stored },
+                schema: { type: 'object', properties: { When: { type: 'string', format: 'date-time' } } },
+            },
+        })
+
+        await flushPromises()
+
+        const input = wrapper.find('input')
+        expect((input.element as HTMLInputElement).value).toBe(local)
+
+        await input.setValue('2026-12-22T08:15')
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({ When: new Date('2026-12-22T08:15').toISOString() })
+
+        await input.setValue('')
+        await flushPromises()
+
+        expect(lastEmitted(wrapper)).toEqual({})
     })
 })

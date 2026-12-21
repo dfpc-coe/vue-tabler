@@ -29,23 +29,26 @@
                 </template>
                 <template v-else-if='s.properties[key].enum'>
                     <TablerEnum
-                        v-model='data[key]'
+                        :model-value='data[key] ?? ""'
                         :label='key'
                         :disabled='disabled'
                         :required='isRequired(key)'
                         :description='s.properties[key].description || ""'
-                        :options='s.properties[key].enum'
+                        :options='enumOptions(key)'
                         :default='s.properties[key].default'
+                        @update:model-value='setEnum(key, $event)'
                     />
                 </template>
                 <template v-else-if='s.properties[key].type === "string"'>
                     <TablerInput
-                        v-model='data[key]'
+                        :model-value='textValue(key)'
+                        :type='inputType(key)'
                         :label='key'
                         :disabled='disabled'
                         :required='isRequired(key)'
                         :rows='rows(key)'
                         :description='s.properties[key].description || ""'
+                        @update:model-value='setText(key, $event)'
                     />
                 </template>
                 <template v-else-if='s.properties[key].type === "number" || s.properties[key].type === "integer"'>
@@ -253,11 +256,12 @@
                             />
                             <TablerInput
                                 v-else
-                                v-model='data[key][i]'
+                                :model-value='data[key][i]'
                                 :type='s.properties[key].items.type === "string" ? "text" : s.properties[key].items.type'
                                 :step='s.properties[key].items.type === "integer" ? 1 : "any"'
                                 :placeholder='`${key} ${Number(i) + 1}`'
                                 :disabled='disabled'
+                                @update:model-value='setEntry(key, Number(i), $event)'
                             />
                         </div>
                         <TablerIconButton
@@ -280,67 +284,28 @@
                         @create='push(key)'
                     />
                 </template>
-                <template v-else-if='s.properties[key].type === "array"'>
-                    <div class='d-flex'>
-                        <label
-                            class='form-label'
-                            v-text='key'
-                        />
-                        <div class='ms-auto'>
-                            <IconPlus
-                                v-if='!disabled'
-                                :size='32'
-                                stroke='1'
-                                class='cursor-pointer'
-                                @click='push(key)'
-                            />
-                        </div>
-                    </div>
-
-                    <div
-                        v-for='(arr, i) of data[key]'
-                        :key='i'
-                        class='border rounded my-2 py-2 mx-2 px-2'
-                    >
-                        <div class='d-flex'>
-                            <div class='mx-2 my-2'>
-                                Entry <span v-text='Number(i) + 1' />
-                            </div>
-                            <div class='ms-auto mx-2 my-2'>
-                                <IconTrash
-                                    v-if='!disabled'
-                                    :size='32'
-                                    stroke='1'
-                                    class='cursor-pointer'
-                                    @click='data[key].splice(i, 1)'
-                                />
-                            </div>
-                        </div>
-
-                        <TablerSchema
-                            v-model='data[key][i]'
-                            :schema='s.properties[key].items'
+                <template v-else-if='isJSON(s.properties[key])'>
+                    <div class='row'>
+                        <TablerInput
+                            :model-value='jsonText(key)'
+                            :label='key'
+                            :rows='jsonRows(key)'
                             :disabled='disabled'
-                        >
-                            <template
-                                v-for='name in widgetSlots()'
-                                #[name]='slotProps'
-                            >
-                                <slot
-                                    :name='name'
-                                    v-bind='slotProps'
-                                />
-                            </template>
-                        </TablerSchema>
+                            :required='isRequired(key)'
+                            :description='s.properties[key].description || ""'
+                            :error='json[key]?.error || ""'
+                            @update:model-value='setJSON(key, String($event ?? ""))'
+                        />
                     </div>
                 </template>
                 <template v-else>
                     <div class='row'>
                         <TablerInput
-                            v-model='data[key]'
+                            :model-value='data[key]'
                             :label='key'
                             :rows='3'
                             :disabled='disabled'
+                            @update:model-value='setText(key, $event)'
                         />
                     </div>
                 </template>
@@ -448,7 +413,7 @@ const slots = defineSlots<Record<string, (props: Record<string, unknown>) => unk
 
 const loading = ref(true);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const s = computed<any>(() => props.schema || {});
+const s = computed<any>(() => normalize(props.schema || {}, props.schema || {}, []));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const data = ref<any>({});
 
@@ -475,8 +440,79 @@ const variant = reactive<Record<string, number>>({});
 /** String properties that held a line break when loaded stay a textarea while they are edited */
 const multiline = reactive<Record<string, boolean>>({});
 
+/** Text of the properties edited as raw JSON while it is typed, with the error of text that does not parse */
+const json = reactive<Record<string, { text: string; error: string }>>({});
+
+/** Property names of the schema last resolved, values of those a new schema drops are removed */
+let known = new Set<string>();
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const clone = (value: any) => JSON.parse(JSON.stringify(value));
+
+/** Look up a local `#/...` JSON Pointer */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lookup(root: any, ref: string): any {
+    if (!ref.startsWith('#/')) return undefined;
+
+    let node = root;
+    for (const part of ref.slice(2).split('/')) {
+        if (!node || typeof node !== 'object') return undefined;
+        node = node[decodeURIComponent(part).replace(/~1/g, '/').replace(/~0/g, '~')];
+    }
+
+    return node;
+}
+
+/**
+ * A copy of the schema with local $refs inlined and nullable types reduced
+ * to the type they wrap - a recursive $ref is left in place
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalize(node: any, root: any, seen: string[]): any {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
+
+    if (typeof node.$ref === 'string') {
+        const target = seen.includes(node.$ref) ? undefined : lookup(root, node.$ref);
+        if (!target || typeof target !== 'object') return node;
+
+        const { $ref, ...rest } = node;
+        return normalize({ ...target, ...rest }, root, [...seen, $ref]);
+    }
+
+    const res = { ...node };
+
+    if (Array.isArray(res.type)) {
+        res.type = res.type.find((t: unknown) => t !== 'null');
+    }
+
+    for (const union of ['oneOf', 'anyOf']) {
+        if (!Array.isArray(res[union])) continue;
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const members = res[union].map((m: any) => normalize(m, root, seen));
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const values = members.filter((m: any) => m && m.type !== 'null');
+
+        if (values.length === 1 && members.length > 1 && typeof values[0] === 'object') {
+            delete res[union];
+            return normalize({ ...values[0], ...res }, root, seen);
+        }
+
+        res[union] = members;
+    }
+
+    if (res.properties && typeof res.properties === 'object') {
+        res.properties = Object.fromEntries(Object.entries(res.properties).map(([name, prop]) => {
+            return [name, normalize(prop, root, seen)];
+        }));
+    }
+
+    if (res.items && typeof res.items === 'object') {
+        res.items = normalize(res.items, root, seen);
+    }
+
+    return res;
+}
 
 const requiredKeys = computed<Set<string>>(() => {
     return new Set(Array.isArray(s.value.required) ? s.value.required : []);
@@ -504,6 +540,103 @@ const visibleKeys = computed<string[]>(() => {
     if (!s.value.properties) return [];
     return Object.keys(s.value.properties).filter((key) => s.value.properties[key].const === undefined);
 });
+
+/** An optional dropdown gets an empty option so that it can be left unset */
+const enumOptions = (key: string): string[] => {
+    const options: string[] = s.value.properties[key].enum;
+    if (isRequired(key) || options.includes('')) return options;
+    return ['', ...options];
+}
+
+const setEnum = (key: string, value: unknown) => {
+    if (value === '' && !s.value.properties[key].enum.includes('')) {
+        delete data.value[key];
+    } else {
+        data.value[key] = value;
+    }
+}
+
+/** Input types of the string formats that have a native input */
+const FORMAT_TYPES: Record<string, string> = {
+    'date': 'date',
+    'date-time': 'datetime-local',
+    'email': 'email',
+    'uri': 'url',
+};
+
+const inputType = (key: string): string => {
+    return FORMAT_TYPES[s.value.properties[key].format] || 'text';
+}
+
+/** A date-time is stored as an ISO 8601 UTC string and edited in local time */
+const textValue = (key: string): string | number | null | undefined => {
+    const value = data.value[key];
+    if (s.value.properties[key].format !== 'date-time' || typeof value !== 'string' || !value) return value;
+
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return value;
+
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+/** An optional text property that is emptied is dropped from the value */
+const setText = (key: string, value: unknown) => {
+    if ((value === '' || value === undefined) && !isRequired(key)) {
+        delete data.value[key];
+        return;
+    }
+
+    if (s.value.properties[key].format === 'date-time' && typeof value === 'string') {
+        const date = new Date(value);
+        if (!isNaN(date.getTime())) value = date.toISOString();
+    }
+
+    data.value[key] = value;
+}
+
+const setEntry = (key: string, index: number, value: unknown) => {
+    const numeric = ['number', 'integer'].includes(s.value.properties[key].items.type);
+    data.value[key][index] = numeric && value === undefined ? 0 : value;
+}
+
+/** Objects and arrays the form has no inputs for are edited as raw JSON */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const isJSON = (prop: any): boolean => {
+    return prop.type === 'object' || prop.type === 'array';
+}
+
+const jsonText = (key: string): string => {
+    if (json[key]) return json[key].text;
+    const value = data.value[key];
+    return value === undefined || value === null ? '' : JSON.stringify(value, null, 4);
+}
+
+const jsonRows = (key: string): number => {
+    return Math.max(3, jsonText(key).split('\n').length);
+}
+
+const setJSON = (key: string, text: string) => {
+    json[key] = { text, error: '' };
+
+    if (!text.trim()) {
+        delete data.value[key];
+        return;
+    }
+
+    try {
+        const value = JSON.parse(text);
+        const type = s.value.properties[key].type;
+
+        if (type === 'array' ? !Array.isArray(value) : (!value || typeof value !== 'object' || Array.isArray(value))) {
+            json[key].error = type === 'array' ? 'Must be a JSON array' : 'Must be a JSON object';
+            return;
+        }
+
+        data.value[key] = value;
+    } catch {
+        json[key].error = 'Invalid JSON';
+    }
+}
 
 const rows = (key: string): number => {
     const value = data.value[key];
@@ -564,19 +697,30 @@ const unions = computed<Record<string, { variants: any[]; labels: string[] }>>((
     return res;
 });
 
-/** Pick the variant a stored value belongs to by discriminator, then by required keys */
+/** Pick the variant a stored value belongs to by the most matching const properties, then by required keys */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const detectVariant = (variants: any[], value: any): number => {
     if (!value || typeof value !== 'object') return 0;
 
-    for (let i = 0; i < variants.length; i++) {
-        for (const [k, p] of Object.entries(variants[i].properties)) {
+    const matched: number[] = variants.map((v) => {
+        let count = 0;
+
+        for (const [k, p] of Object.entries(v.properties)) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            if ((p as any).const !== undefined && value[k] === (p as any).const) return i;
+            const expected = (p as any).const;
+            if (expected === undefined || value[k] === undefined) continue;
+            if (value[k] !== expected) return -1;
+            count++;
         }
-    }
+
+        return count;
+    });
+
+    const best = Math.max(...matched);
+    if (best > 0) return matched.indexOf(best);
 
     for (let i = 0; i < variants.length; i++) {
+        if (matched[i] === -1) continue;
         const required: string[] = Array.isArray(variants[i].required) ? variants[i].required : [];
         if (required.length && required.every((k) => value[k] !== undefined)) return i;
     }
@@ -717,7 +861,7 @@ const importCSV = (rows: CSVRow[]) => {
 
 /** Seed missing keys from the schema default, falling back to an empty value of the right shape */
 const updateDataDefaults = () => {
-    if (s.value.type === 'object' && s.value.properties) {
+    if (s.value.properties) {
         for (const key in s.value.properties) {
             const prop = s.value.properties[key];
             const current = data.value[key];
@@ -748,16 +892,31 @@ const updateDataDefaults = () => {
                 data.value[key] = false;
             } else if (prop.type === 'object') {
                 data.value[key] = {};
-            } else if (prop.type === 'number' || prop.type === 'integer') {
-                continue;
-            } else {
+            } else if (prop.type === 'string' && !prop.enum && isRequired(key)) {
                 data.value[key] = '';
             }
         }
     }
 }
 
+/** Drop the values of properties the previous schema had and the current one does not */
+const prune = () => {
+    const current = new Set<string>(Object.keys(s.value.properties || {}));
+
+    for (const key of known) {
+        if (current.has(key)) continue;
+
+        delete data.value[key];
+        delete variant[key];
+        delete multiline[key];
+        delete json[key];
+    }
+
+    known = current;
+}
+
 const resolve = () => {
+    prune();
     updateDataDefaults();
     resolveVariants();
     resolveMultiline();
@@ -765,7 +924,8 @@ const resolve = () => {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const load = (value: any) => {
-    data.value = value && typeof value === 'object' ? clone(value) : {};
+    data.value = value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {};
+    for (const key in json) delete json[key];
     resolve();
 }
 

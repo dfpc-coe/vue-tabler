@@ -12,6 +12,17 @@
 
 ### Pending
 
+### v6.5.0 - 2026-12-21
+
+- :tada: `TablerSchema` renders string properties with a `date`, `date-time`, `email` or `uri` format as the matching native input - a `date-time` is stored as an ISO 8601 UTC string and edited in local time
+- :bug: `TablerSchema` renders a schema that has `properties` but no root `type`
+- :bug: `TablerSchema` no longer seeds optional text & dropdown properties with `""` - they stay unset, an optional dropdown gains an empty option and an optional text value is dropped when emptied
+- :bug: `TablerSchema` inlines local `$ref`s and renders nullable types (`type: [T, "null"]` or an `anyOf`/`oneOf` with `null`) as the type they wrap
+- :bug: `TablerSchema` edits objects without `properties` and arrays it has no inputs for as JSON instead of overwriting them
+- :bug: `TablerSchema` drops the values of properties removed by a schema change
+- :bug: `TablerSchema` picks the union variant matching the most `const` properties
+- :bug: `TablerSchema` number lists keep an entry as `0` when its input is cleared
+
 ### v6.4.0 - 2026-12-11
 
 - :tada: `TablerCSV` import modal - drop, browse or paste a CSV, map its columns & preview the rows before they are imported
