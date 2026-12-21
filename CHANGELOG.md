@@ -12,6 +12,10 @@
 
 ### Pending
 
+### v6.5.1 - 2026-12-21
+
+- :rocket: `TablerSchema` `widget-<name>` slots receive `required`
+
 ### v6.5.0 - 2026-12-21
 
 - :tada: `TablerSchema` renders string properties with a `date`, `date-time`, `email` or `uri` format as the matching native input - a `date-time` is stored as an ISO 8601 UTC string and edited in local time

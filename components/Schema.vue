@@ -14,6 +14,7 @@
                         :property='s.properties[key]'
                         :model-value='data[key]'
                         :disabled='disabled'
+                        :required='isRequired(key)'
                         :update='(value: unknown) => data[key] = value'
                     />
                 </template>

@@ -649,6 +649,31 @@ describe('TablerSchema applying default values', () => {
 })
 
 describe('TablerSchema required properties', () => {
+    it('tells a widget slot whether its property is required', async () => {
+        const wrapper = mount(Schema, {
+            props: {
+                modelValue: {},
+                schema: {
+                    type: 'object',
+                    required: ['Type'],
+                    properties: {
+                        Type: { type: 'string', '@widget': 'flag' },
+                        Other: { type: 'string', '@widget': 'flag' },
+                    },
+                },
+            },
+            slots: {
+                'widget-flag': `<template #widget-flag='{ field, required }'>
+                    <span class='widget'>{{ field }}:{{ required }}</span>
+                </template>`,
+            },
+        })
+
+        await flushPromises()
+
+        expect(wrapper.findAll('.widget').map((w) => w.text())).toEqual(['Type:true', 'Other:false'])
+    })
+
     it('renders a required nested object that has a required list of its own', async () => {
         const wrapper = mount(Schema, {
             props: {
