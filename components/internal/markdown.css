@@ -4,6 +4,11 @@
     word-break: break-word;
 }
 
+/* Rendered HTML can't position itself over the page - the editor needs positioning for table selection */
+.tabler-markdown:not(.ProseMirror) * {
+    position: static !important;
+}
+
 .tabler-markdown > :first-child {
     margin-top: 0;
 }

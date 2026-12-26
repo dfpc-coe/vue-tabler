@@ -12,6 +12,10 @@
 
 ### Pending
 
+### v6.5.2 - 2026-12-25
+
+- :bug: `TablerMarkdown` removes form controls and positioning styles from rendered HTML
+
 ### v6.5.1 - 2026-12-21
 
 - :rocket: `TablerSchema` `widget-<name>` slots receive `required`

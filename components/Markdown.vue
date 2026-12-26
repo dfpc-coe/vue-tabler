@@ -29,11 +29,40 @@ const props = withDefaults(defineProps<MarkdownProps>(), {
     breaks: false
 });
 
+const FORBID_TAGS = ['form', 'button', 'select', 'option', 'optgroup', 'textarea', 'datalist', 'fieldset', 'label'];
+const FORBID_STYLE = ['position', 'z-index', 'inset', 'top', 'right', 'bottom', 'left'];
+
+let purify: ReturnType<typeof DOMPurify> | undefined;
+
+function sanitizer(): ReturnType<typeof DOMPurify> {
+    if (purify) return purify;
+
+    purify = DOMPurify(window);
+
+    purify.addHook('afterSanitizeAttributes', (node) => {
+        if (!(node instanceof HTMLElement)) return;
+
+        // GFM task lists render as disabled checkboxes
+        if (node instanceof HTMLInputElement && !(node.type === 'checkbox' && node.disabled)) {
+            node.remove();
+            return;
+        }
+
+        if (node.hasAttribute('style')) {
+            for (const property of FORBID_STYLE) node.style.removeProperty(property);
+            if (!node.getAttribute('style')) node.removeAttribute('style');
+        }
+    });
+
+    return purify;
+}
+
 function sanitizeHtml(html: string): string {
-    return DOMPurify.sanitize(html, {
+    return sanitizer().sanitize(html, {
         USE_PROFILES: {
             html: true
-        }
+        },
+        FORBID_TAGS
     })
 }
 
