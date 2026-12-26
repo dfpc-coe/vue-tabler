@@ -29,8 +29,21 @@ const props = withDefaults(defineProps<MarkdownProps>(), {
     breaks: false
 });
 
-const FORBID_TAGS = ['form', 'button', 'select', 'option', 'optgroup', 'textarea', 'datalist', 'fieldset', 'label'];
-const FORBID_STYLE = ['position', 'z-index', 'inset', 'top', 'right', 'bottom', 'left'];
+const ALLOWED_TAGS = [
+    'a', 'abbr', 'b', 'blockquote', 'br', 'caption', 'center', 'code', 'col', 'colgroup',
+    'dd', 'del', 'details', 'div', 'dl', 'dt', 'em', 'font', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'hr', 'i', 'img', 'input', 'ins', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 'q', 's', 'samp',
+    'small', 'span', 'strike', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td',
+    'tfoot', 'th', 'thead', 'tr', 'tt', 'u', 'ul'
+];
+
+const ALLOWED_ATTR = [
+    'href', 'title', 'alt', 'src', 'width', 'height', 'align', 'valign', 'colspan', 'rowspan',
+    'start', 'type', 'checked', 'disabled', 'open', 'class', 'border', 'cellpadding',
+    'cellspacing', 'bgcolor', 'color', 'face', 'size', 'lang', 'dir'
+];
+
+const ALLOWED_CLASS = /^language-[\w-]+$/;
 
 let purify: ReturnType<typeof DOMPurify> | undefined;
 
@@ -48,9 +61,14 @@ function sanitizer(): ReturnType<typeof DOMPurify> {
             return;
         }
 
-        if (node.hasAttribute('style')) {
-            for (const property of FORBID_STYLE) node.style.removeProperty(property);
-            if (!node.getAttribute('style')) node.removeAttribute('style');
+        if (node.hasAttribute('class')) {
+            const classes = Array.from(node.classList).filter((name) => ALLOWED_CLASS.test(name));
+            if (classes.length) node.setAttribute('class', classes.join(' '));
+            else node.removeAttribute('class');
+        }
+
+        if (node instanceof HTMLAnchorElement && node.hasAttribute('href')) {
+            node.setAttribute('rel', 'noopener noreferrer');
         }
     });
 
@@ -59,10 +77,10 @@ function sanitizer(): ReturnType<typeof DOMPurify> {
 
 function sanitizeHtml(html: string): string {
     return sanitizer().sanitize(html, {
-        USE_PROFILES: {
-            html: true
-        },
-        FORBID_TAGS
+        ALLOWED_TAGS,
+        ALLOWED_ATTR,
+        ALLOW_DATA_ATTR: false,
+        ALLOW_ARIA_ATTR: false
     })
 }
 

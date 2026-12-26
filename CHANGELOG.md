@@ -12,6 +12,11 @@
 
 ### Pending
 
+### v6.5.3 - 2026-12-25
+
+- :bug: `TablerMarkdown` only keeps the elements, attributes and inline style properties that formatted text needs. `<style>` blocks, media elements, `id`, `data-*` and `aria-*` attributes, classes other than `language-*`, and style values that load a URL or move content with a transform or negative margin are removed. Links are given `rel="noopener noreferrer"`
+- :bug: `TablerMarkdown` renders HTML from an allowlist of Markdown elements & attributes, dropping inline styles, ids, `data-*`/`aria-*` attributes and classes other than `language-*`
+
 ### v6.5.2 - 2026-12-25
 
 - :bug: `TablerMarkdown` removes form controls and positioning styles from rendered HTML
